@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AR Tracing App</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #000;
+    height: 100vh;
+    overflow: hidden;
+  }
+  
+  .container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .camera-section {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  
+  #overlayImage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0.4;
+    object-fit: contain;
+  }
+  
+  canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    cursor: crosshair;
+  }
+  
+  .controls {
+    background: rgba(0, 0, 0, 0.85);
+    padding: 12px;
+    border-top: 0.5px solid rgba(255, 255, 255, 0.2);
+    max-height: 45vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  
+  label {
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  
+  input[type="file"],
+  input[type="range"],
+  button {
+    padding: 10px 12px;
+    border: 0.5px solid rgba(255, 255, 255, 0.3);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  
+  input[type="file"] {
+    padding: 8px;
+  }
+  
+  input[type="range"] {
+    height: 4px;
+    padding: 0;
+  }
+  
+  input[type="file"]::file-selector-button {
+    padding: 8px 12px;
+    background: rgba(59, 130, 246, 0.8);
+    border: none;
+    border-radius: 4px;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    margin-right: 8px;
+  }
+  
+  button {
+    padding: 10px 12px;
+    background: rgba(59, 130, 246, 0.8);
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  
+  button:active {
+    background: rgba(59, 130, 246, 1);
+  }
+  
+  button.danger {
+    background: rgba(239, 68, 68, 0.7);
+  }
+  
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .slider-row input {
+    flex: 1;
+  }
+  
+  .opacity-value {
+    color: #fff;
+    font-size: 12px;
+    min-width: 30px;
+  }
+  
+  .brush-size-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  
+  .brush-btn {
+    flex: 1;
+    padding: 8px;
+    font-size: 12px;
+  }
+  
+  .brush-btn.active {
+    background: rgba(59, 130, 246, 1) !important;
+  }
+  
+  .status {
+    color: #fff;
+    font-size: 12px;
+    padding: 8px 12px;
+    background: rgba(34, 197, 94, 0.2);
+    border-radius: 4px;
+    border: 0.5px solid rgba(34, 197, 94, 0.4);
+  }
+  
+  .status.error {
+    background: rgba(239, 68, 68, 0.2);
+    border: 0.5px solid rgba(239, 68, 68, 0.4);
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="camera-section">
+    <video id="camera" autoplay playsinline muted></video>
+    <img id="overlayImage" style="display: none;" />
+    <canvas id="drawCanvas"></canvas>
+  </div>
+  
+  <div class="controls">
+    <div class="status" id="status">Ready. Tap camera icon to start.</div>
+    
+    <div class="control-group">
+      <label>📸 Upload Image</label>
+      <input type="file" id="imageUpload" accept="image/*" />
+    </div>
+    
+    <div class="control-group">
+      <label>🎨 Image Opacity</label>
+      <div class="slider-row">
+        <input type="range" id="opacitySlider" min="0" max="100" value="40">
+        <span class="opacity-value" id="opacityValue">40%</span>
+      </div>
+    </div>
+    
+    <div class="control-group">
+      <label>✏️ Brush Size</label>
+      <div class="brush-size-row">
+        <button class="brush-btn active" data-size="2">Small</button>
+        <button class="brush-btn" data-size="5">Med</button>
+        <button class="brush-btn" data-size="10">Large</button>
+      </div>
+    </div>
+    
+    <div class="control-group">
+      <label>🎯 Drawing Color</label>
+      <input type="color" id="brushColor" value="#ffffff" style="width: 100%; height: 40px; border-radius: 6px; cursor: pointer;">
+    </div>
+    
+    <button id="clearBtn" class="danger">Clear Canvas</button>
+    <button id="saveBtn">💾 Save Traced Image</button>
+  </div>
+</div>
+
+<script>
+  const camera = document.getElementById('camera');
+  const canvas = document.getElementById('drawCanvas');
+  const ctx = canvas.getContext('2d');
+  const overlayImage = document.getElementById('overlayImage');
+  const imageUpload = document.getElementById('imageUpload');
+  const opacitySlider = document.getElementById('opacitySlider');
+  const clearBtn = document.getElementById('clearBtn');
+  const saveBtn = document.getElementById('saveBtn');
+  const status = document.getElementById('status');
+  const brushColor = document.getElementById('brushColor');
+  const opacityValue = document.getElementById('opacityValue');
+  
+  let isDrawing = false;
+  let brushSize = 2;
+  let uploadedImage = null;
+  
+  // Initialize canvas size and setup
+  function setupCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight - 200;
+  }
+  
+  setupCanvas();
+  window.addEventListener('resize', setupCanvas);
+  
+  // Request camera access
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+      camera.srcObject = stream;
+      status.textContent = '✓ Camera ready. Upload an image to start tracing.';
+      status.classList.remove('error');
+    } catch (err) {
+      status.textContent = 'Camera access denied. Allow camera permissions and reload.';
+      status.classList.add('error');
+    }
+  }
+  
+  startCamera();
+  
+  // Handle image upload
+  imageUpload.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        uploadedImage = new Image();
+        uploadedImage.onload = () => {
+          overlayImage.src = event.target.result;
+          overlayImage.style.display = 'block';
+          status.textContent = '✓ Image loaded. Start tracing!';
+          status.classList.remove('error');
+        };
+        uploadedImage.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+  
+  // Opacity control
+  opacitySlider.addEventListener('input', (e) => {
+    const opacity = e.target.value;
+    overlayImage.style.opacity = opacity / 100;
+    opacityValue.textContent = opacity + '%';
+  });
+  
+  // Brush size selection
+  document.querySelectorAll('.brush-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.brush-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      brushSize = parseInt(btn.dataset.size);
+    });
+  });
+  
+  // Drawing functions
+  function startDrawing(e) {
+    isDrawing = true;
+    const pos = getPosition(e);
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+  }
+  
+  function draw(e) {
+    if (!isDrawing) return;
+    e.preventDefault();
+    
+    const pos = getPosition(e);
+    ctx.lineWidth = brushSize;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = brushColor.value;
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+  }
+  
+  function stopDrawing() {
+    isDrawing = false;
+    ctx.closePath();
+  }
+  
+  function getPosition(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (e.touches) {
+      return {
+        x: e.touches[0].clientX - rect.left,
+        y: e.touches[0].clientY - rect.top
+      };
+    }
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    };
+  }
+  
+  canvas.addEventListener('mousedown', startDrawing);
+  canvas.addEventListener('mousemove', draw);
+  canvas.addEventListener('mouseup', stopDrawing);
+  canvas.addEventListener('mouseout', stopDrawing);
+  
+  canvas.addEventListener('touchstart', startDrawing);
+  canvas.addEventListener('touchmove', draw);
+  canvas.addEventListener('touchend', stopDrawing);
+  
+  // Clear canvas
+  clearBtn.addEventListener('click', () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    status.textContent = 'Canvas cleared.';
+  });
+  
+  // Save as image
+  saveBtn.addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL('image/png');
+    link.download = `traced-image-${Date.now()}.png`;
+    link.click();
+    status.textContent = '✓ Image saved to downloads!';
+    status.classList.remove('error');
+  });
+</script>
+
+</body>
+</html>
